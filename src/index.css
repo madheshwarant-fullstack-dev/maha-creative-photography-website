@@ -167,8 +167,9 @@ body {
 }
 /* Common */
 
-.pink-text {
-    color: #ff1493;
+.pink-text,
+.text-pink {
+    color: #ff1493 !important;
 }
 
 .section-title {

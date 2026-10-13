@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 function Footer() {
+    const location = useLocation();
+    const navigate = useNavigate();
+
     const [user, setUser] = useState(null);
     const [isLoggedIn, setIsLoggedIn] = useState(false);
 
@@ -31,11 +34,31 @@ function Footer() {
         }
     };
 
+    // Re-check auth status when navigation changes or on storage updates
+    useEffect(() => {
+        checkLogin();
+    }, [location.pathname]);
+
     useEffect(() => {
         checkLogin();
         window.addEventListener("storage", checkLogin);
         return () => window.removeEventListener("storage", checkLogin);
     }, []);
+
+    // Scroll smoothly to top on footer navigation click
+    const scrollToTop = () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    // Client logout handler
+    const handleLogout = () => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        setUser(null);
+        setIsLoggedIn(false);
+        window.dispatchEvent(new Event("storage"));
+        navigate("/login");
+    };
 
     // Dynamic current year
     const currentYear = new Date().getFullYear();
@@ -47,7 +70,7 @@ function Footer() {
                     {/* ================= COLUMN 1: BRAND & TAGLINE ================= */}
                     <div className="col-lg-4 col-md-6">
                         <div className="footer-brand mb-3">
-                            <Link to="/" className="d-inline-block mb-3" aria-label="Maha Creative Photography Home">
+                            <Link to="/" onClick={scrollToTop} className="d-inline-block mb-3" aria-label="Maha Creative Photography Home">
                                 <img
                                     src="/images/Logo.png"
                                     alt="Maha Creative Photography"
@@ -103,32 +126,32 @@ function Footer() {
                         <h4 className="footer-column-title">Quick Links</h4>
                         <ul className="footer-links-list">
                             <li>
-                                <Link to="/" className="footer-link">
+                                <Link to="/" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-chevron-right"></i> Home
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/about" className="footer-link">
+                                <Link to="/about" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-chevron-right"></i> About
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/services" className="footer-link">
+                                <Link to="/services" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-chevron-right"></i> Services
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/gallery" className="footer-link">
+                                <Link to="/gallery" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-chevron-right"></i> Gallery
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/packages" className="footer-link">
+                                <Link to="/packages" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-chevron-right"></i> Packages
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/contact" className="footer-link">
+                                <Link to="/contact" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-chevron-right"></i> Contact
                                 </Link>
                             </li>
@@ -140,38 +163,49 @@ function Footer() {
                         <h4 className="footer-column-title">Customer Area</h4>
                         <ul className="footer-links-list">
                             <li>
-                                <Link to="/booking" className="footer-link">
+                                <Link to="/booking" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-calendar-event"></i> Book a Session
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/my-bookings" className="footer-link">
+                                <Link to="/my-bookings" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-collection-play"></i> My Bookings
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/profile" className="footer-link">
+                                <Link to="/profile" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-person"></i> My Profile
                                 </Link>
                             </li>
                             {!isLoggedIn ? (
                                 <>
                                     <li>
-                                        <Link to="/login" className="footer-link">
+                                        <Link to="/login" onClick={scrollToTop} className="footer-link">
                                             <i className="bi bi-box-arrow-in-right"></i> Client Login
                                         </Link>
                                     </li>
                                     <li>
-                                        <Link to="/signup" className="footer-link">
+                                        <Link to="/signup" onClick={scrollToTop} className="footer-link">
                                             <i className="bi bi-person-plus"></i> Create Account
                                         </Link>
                                     </li>
                                 </>
                             ) : (
                                 <li className="pt-2">
-                                    <span className="footer-client-badge">
-                                        <i className="bi bi-person-check-fill text-pink"></i> Signed in as {user?.name?.split(" ")[0] || "Client"}
-                                    </span>
+                                    <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                        <span className="footer-client-badge">
+                                            <i className="bi bi-person-check-fill pink-text"></i> Signed in as {user?.name?.split(" ")[0] || "Client"}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={handleLogout}
+                                            className="btn btn-sm btn-link text-danger p-0 text-decoration-none"
+                                            style={{ fontSize: "0.82rem" }}
+                                            title="Sign out of client portal"
+                                        >
+                                            <i className="bi bi-box-arrow-right"></i> Logout
+                                        </button>
+                                    </div>
                                 </li>
                             )}
                         </ul>
@@ -223,7 +257,7 @@ function Footer() {
                             © {currentYear} Maha Creative Photography. All Rights Reserved.
                         </p>
                         <div className="footer-badge">
-                            <i className="bi bi-camera-fill text-pink"></i> Capturing Moments, Creating Memories.
+                            <i className="bi bi-camera-fill pink-text"></i> Capturing Moments, Creating Memories.
                         </div>
                     </div>
                 </div>
