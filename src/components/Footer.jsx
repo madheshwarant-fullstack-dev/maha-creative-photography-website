@@ -1,49 +1,42 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { isJwtExpired } from "../services/api";
+
+const readClientAuth = () => {
+    const token = localStorage.getItem("token");
+    const userData = localStorage.getItem("user");
+    if (token && userData) {
+        if (isJwtExpired(token)) {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            return { user: null, isLoggedIn: false };
+        }
+        try {
+            const parsedUser = JSON.parse(userData);
+            if (parsedUser && parsedUser.role !== "admin") {
+                return { user: parsedUser, isLoggedIn: true };
+            }
+        } catch {
+            return { user: null, isLoggedIn: false };
+        }
+    }
+    return { user: null, isLoggedIn: false };
+};
 
 function Footer() {
     const location = useLocation();
     const navigate = useNavigate();
 
-    const [user, setUser] = useState(null);
-    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [{ user, isLoggedIn }, setAuth] = useState(readClientAuth);
 
-    // ================= CHECK AUTH STATUS =================
-    const checkLogin = () => {
-        const token = localStorage.getItem("token");
-        const userData = localStorage.getItem("user");
-
-        if (token && userData) {
-            try {
-                const parsedUser = JSON.parse(userData);
-                // Public footer only tracks client status (no admin exposure)
-                if (parsedUser && parsedUser.role !== "admin") {
-                    setUser(parsedUser);
-                    setIsLoggedIn(true);
-                } else {
-                    setUser(null);
-                    setIsLoggedIn(false);
-                }
-            } catch {
-                setUser(null);
-                setIsLoggedIn(false);
-            }
-        } else {
-            setUser(null);
-            setIsLoggedIn(false);
-        }
-    };
-
-    // Re-check auth status when navigation changes or on storage updates
     useEffect(() => {
-        checkLogin();
+        const syncAuth = () => {
+            setAuth(readClientAuth());
+        };
+        Promise.resolve().then(syncAuth);
+        window.addEventListener("storage", syncAuth);
+        return () => window.removeEventListener("storage", syncAuth);
     }, [location.pathname]);
-
-    useEffect(() => {
-        checkLogin();
-        window.addEventListener("storage", checkLogin);
-        return () => window.removeEventListener("storage", checkLogin);
-    }, []);
 
     // Scroll smoothly to top on footer navigation click
     const scrollToTop = () => {
@@ -54,8 +47,7 @@ function Footer() {
     const handleLogout = () => {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
-        setUser(null);
-        setIsLoggedIn(false);
+        setAuth({ user: null, isLoggedIn: false });
         window.dispatchEvent(new Event("storage"));
         navigate("/login");
     };
@@ -71,11 +63,16 @@ function Footer() {
                     <div className="col-lg-4 col-md-6">
                         <div className="footer-brand mb-3">
                             <Link to="/" onClick={scrollToTop} className="d-inline-block mb-3" aria-label="Maha Creative Photography Home">
-                                <img
-                                    src="/images/Logo.png"
-                                    alt="Maha Creative Photography"
-                                    className="footer-logo"
-                                />
+                                <picture>
+                                    <source srcSet="/images/Logo.webp" type="image/webp" />
+                                    <img
+                                        src="/images/Logo.png"
+                                        alt="Maha Creative Photography"
+                                        className="footer-logo"
+                                        loading="lazy"
+                                        decoding="async"
+                                    />
+                                </picture>
                             </Link>
                             <h3 className="footer-brand-title">
                                 Maha Creative <span>Photography</span>
@@ -148,6 +145,11 @@ function Footer() {
                             <li>
                                 <Link to="/packages" onClick={scrollToTop} className="footer-link">
                                     <i className="bi bi-chevron-right"></i> Packages
+                                </Link>
+                            </li>
+                            <li>
+                                <Link to="/reviews" onClick={scrollToTop} className="footer-link">
+                                    <i className="bi bi-chevron-right"></i> Reviews
                                 </Link>
                             </li>
                             <li>

@@ -63,6 +63,7 @@ function Login() {
         "user",
         JSON.stringify(data.user)
       );
+      window.dispatchEvent(new Event("storage"));
 
       // Go to home page
       navigate("/");

@@ -1,5 +1,6 @@
 import React from "react";
 import { Navigate, Outlet } from "react-router-dom";
+import { isJwtExpired } from "../services/api";
 
 function ClientProtectedRoute() {
     const token = localStorage.getItem("token");
@@ -8,24 +9,17 @@ function ClientProtectedRoute() {
     let user = null;
 
     try {
-        user = userData
-            ? JSON.parse(userData)
-            : null;
+        user = userData ? JSON.parse(userData) : null;
     } catch (error) {
-        console.error(
-            "Invalid user data:",
-            error
-        );
+        console.error("Invalid user data:", error);
     }
 
-    // No token → Client Login
-    if (!token) {
-        return (
-            <Navigate
-                to="/login"
-                replace
-            />
-        );
+    // No token or expired/malformed JWT → Client Login
+    if (!token || isJwtExpired(token)) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+
+        return <Navigate to="/login" replace />;
     }
 
     // User data missing
@@ -33,22 +27,12 @@ function ClientProtectedRoute() {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
 
-        return (
-            <Navigate
-                to="/login"
-                replace
-            />
-        );
+        return <Navigate to="/login" replace />;
     }
 
     // Admin should not use client protected route
     if (user.role === "admin") {
-        return (
-            <Navigate
-                to="/admin/dashboard"
-                replace
-            />
-        );
+        return <Navigate to="/admin/dashboard" replace />;
     }
 
     // Client authenticated → allow access

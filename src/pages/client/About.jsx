@@ -10,11 +10,16 @@ function About() {
 
                     <div className="col-lg-6">
 
-                        <img
-                            src="/images/Camera.png"
-                            alt="Maha Creative Photography"
-                            className="img-fluid about-image"
-                        />
+                        <picture>
+                            <source srcSet="/images/Camera.webp" type="image/webp" />
+                            <img
+                                src="/images/Camera.png"
+                                alt="Maha Creative Photography"
+                                className="img-fluid about-image"
+                                loading="lazy"
+                                decoding="async"
+                            />
+                        </picture>
 
                     </div>
 

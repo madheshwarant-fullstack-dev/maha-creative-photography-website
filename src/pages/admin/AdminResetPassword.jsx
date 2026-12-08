@@ -51,13 +51,16 @@ function AdminResetPassword() {
       }
     };
 
-    if (token) {
-      verifyToken();
-    } else {
-      setTokenValid(false);
-      setVerifying(false);
-      setError("No admin reset token provided.");
-    }
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      if (token) {
+        verifyToken();
+      } else {
+        setTokenValid(false);
+        setVerifying(false);
+        setError("No admin reset token provided.");
+      }
+    });
 
     return () => {
       isMounted = false;

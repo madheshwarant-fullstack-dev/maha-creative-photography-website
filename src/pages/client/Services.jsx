@@ -7,6 +7,7 @@ function Services() {
 
   const services = [
     {
+      webp: "/images/gallery/Wedding2.webp",
       image: "/images/gallery/Wedding2.jpeg",
       title: "Wedding Photography",
       description:
@@ -14,6 +15,7 @@ function Services() {
       price: "₹15,000",
     },
     {
+      webp: "/images/gallery/birthday1.webp",
       image: "/images/gallery/birthday1.png",
       title: "Birthday Photography",
       description:
@@ -21,6 +23,7 @@ function Services() {
       price: "₹5,000",
     },
     {
+      webp: "/images/gallery/baby.webp",
       image: "/images/gallery/baby.jpeg",
       title: "Baby Photography",
       description:
@@ -28,6 +31,7 @@ function Services() {
       price: "₹7,000",
     },
     {
+      webp: "/images/gallery/prewedding.webp",
       image: "/images/gallery/prewedding.jpeg",
       title: "Pre-Wedding Photography",
       description:
@@ -35,6 +39,7 @@ function Services() {
       price: "₹10,000",
     },
     {
+      webp: "/images/gallery/model.webp",
       image: "/images/gallery/model.jpeg",
       title: "Model Photography",
       description:
@@ -42,6 +47,7 @@ function Services() {
       price: "₹8,000",
     },
     {
+      webp: "/images/gallery/baby shower.webp",
       image: "/images/gallery/baby shower.jpeg",
       title: "Event Photography",
       description:
@@ -82,10 +88,17 @@ function Services() {
               <div className="service-card">
 
                 <div className="service-image">
-                  <img
-                    src={service.image}
-                    alt={service.title}
-                  />
+                  <picture>
+                    {service.webp && (
+                      <source srcSet={service.webp} type="image/webp" />
+                    )}
+                    <img
+                      src={service.image}
+                      alt={service.title}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </picture>
                 </div>
 
                 <div className="service-content">

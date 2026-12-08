@@ -1,65 +1,67 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { isJwtExpired } from "../services/api";
+
+const readAuthFromStorage = () => {
+    const token = localStorage.getItem("token");
+    const userData = localStorage.getItem("user");
+    if (token && userData) {
+        if (isJwtExpired(token)) {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            return { user: null, isLoggedIn: false };
+        }
+        try {
+            return { user: JSON.parse(userData), isLoggedIn: true };
+        } catch {
+            return { user: null, isLoggedIn: false };
+        }
+    }
+    return { user: null, isLoggedIn: false };
+};
 
 function Navbar() {
     const navigate = useNavigate();
+    const location = useLocation();
 
-    const [user, setUser] = useState(null);
-    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [{ user, isLoggedIn }, setAuth] = useState(readAuthFromStorage);
 
-    // ================= CHECK LOGIN =================
+    useEffect(() => {
+        const syncAuth = () => {
+            setAuth(readAuthFromStorage());
+        };
+        Promise.resolve().then(syncAuth);
 
-    const checkLogin = () => {
-        const token = localStorage.getItem("token");
-        const userData = localStorage.getItem("user");
+        window.addEventListener("storage", syncAuth);
+        return () => {
+            window.removeEventListener("storage", syncAuth);
+        };
+    }, [location.pathname]);
 
-        if (token && userData) {
-            try {
-                const parsedUser = JSON.parse(userData);
-
-                setUser(parsedUser);
-                setIsLoggedIn(true);
-            } catch (error) {
-                console.error(
-                    "Invalid user data:",
-                    error
-                );
-
-                setUser(null);
-                setIsLoggedIn(false);
-            }
-        } else {
-            setUser(null);
-            setIsLoggedIn(false);
+    // Collapse mobile nav drawer smoothly after SPA navigation
+    const closeMobileMenu = () => {
+        const navCollapse = document.getElementById("mainNavbar");
+        if (navCollapse && navCollapse.classList.contains("show")) {
+            navCollapse.classList.remove("show");
+            const toggler = document.querySelector('[data-bs-target="#mainNavbar"]');
+            if (toggler) toggler.setAttribute("aria-expanded", "false");
         }
     };
 
     useEffect(() => {
-        checkLogin();
-
-        window.addEventListener(
-            "storage",
-            checkLogin
-        );
-
-        return () => {
-            window.removeEventListener(
-                "storage",
-                checkLogin
-            );
-        };
-    }, []);
+        closeMobileMenu();
+    }, [location.pathname]);
 
     // ================= LOGOUT =================
 
     const handleLogout = () => {
+        closeMobileMenu();
+        const wasAdmin = user?.role === "admin";
         localStorage.removeItem("token");
         localStorage.removeItem("user");
-
-        setUser(null);
-        setIsLoggedIn(false);
-
-        navigate("/login");
+        setAuth({ user: null, isLoggedIn: false });
+        window.dispatchEvent(new Event("storage"));
+        navigate(wasAdmin ? "/admin/login" : "/login");
     };
 
     return (
@@ -73,15 +75,20 @@ function Navbar() {
                     className="navbar-brand d-flex align-items-center"
                     to="/"
                 >
-                    <img
-                        src="/images/Logo.png"
-                        alt="Maha Creative Photography"
-                        style={{
-                            height: "45px",
-                            width: "auto",
-                            objectFit: "contain",
-                        }}
-                    />
+                    <picture>
+                        <source srcSet="/images/Logo.webp" type="image/webp" />
+                        <img
+                            src="/images/Logo.png"
+                            alt="Maha Creative Photography"
+                            height="45"
+                            decoding="async"
+                            style={{
+                                height: "45px",
+                                width: "auto",
+                                objectFit: "contain",
+                            }}
+                        />
+                    </picture>
                 </Link>
 
                 {/* ================= MOBILE TOGGLE ================= */}
@@ -161,6 +168,17 @@ function Navbar() {
                             </Link>
                         </li>
 
+                        {/* REVIEWS */}
+
+                        <li className="nav-item">
+                            <Link
+                                className="nav-link"
+                                to="/reviews"
+                            >
+                                Reviews
+                            </Link>
+                        </li>
+
                         {/* CONTACT */}
 
                         <li className="nav-item">
@@ -217,27 +235,48 @@ function Navbar() {
 
                                 <ul className="dropdown-menu dropdown-menu-end shadow">
 
-                                    {/* PROFILE */}
+                                    {user.role === "admin" ? (
+                                        <>
+                                            <li>
+                                                <Link
+                                                    className="dropdown-item"
+                                                    to="/admin/dashboard"
+                                                >
+                                                    <i className="bi bi-speedometer2"></i> Admin Dashboard
+                                                </Link>
+                                            </li>
+                                            <li>
+                                                <Link
+                                                    className="dropdown-item"
+                                                    to="/admin/bookings"
+                                                >
+                                                    <i className="bi bi-calendar-check-fill"></i> Manage Bookings
+                                                </Link>
+                                            </li>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {/* PROFILE */}
+                                            <li>
+                                                <Link
+                                                    className="dropdown-item"
+                                                    to="/profile"
+                                                >
+                                                    <i className="bi bi-person-fill"></i> My Profile
+                                                </Link>
+                                            </li>
 
-                                    <li>
-                                        <Link
-                                            className="dropdown-item"
-                                            to="/profile"
-                                        >
-                                            <i className="bi bi-person-fill"></i> My Profile
-                                        </Link>
-                                    </li>
-
-                                    {/* MY BOOKINGS */}
-
-                                    <li>
-                                        <Link
-                                            className="dropdown-item"
-                                            to="/my-bookings"
-                                        >
-                                            <i className="bi bi-camera-fill"></i> My Bookings
-                                        </Link>
-                                    </li>
+                                            {/* MY BOOKINGS */}
+                                            <li>
+                                                <Link
+                                                    className="dropdown-item"
+                                                    to="/my-bookings"
+                                                >
+                                                    <i className="bi bi-camera-fill"></i> My Bookings
+                                                </Link>
+                                            </li>
+                                        </>
+                                    )}
 
                                     <li>
                                         <hr className="dropdown-divider" />

@@ -1,9 +1,11 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { API_URL } from "../../services/api";
 
 function AdminLogin() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const sessionMessage = location.state?.sessionMessage || "";
 
     const [formData, setFormData] = useState({
         email: "",
@@ -88,10 +90,15 @@ function AdminLogin() {
                 "user",
                 JSON.stringify(data.user)
             );
+            window.dispatchEvent(new Event("storage"));
 
-            // ================= DASHBOARD =================
+            // ================= DASHBOARD / RETURN =================
 
-            navigate("/admin/dashboard");
+            const redirectTarget =
+                location.state?.from && location.state.from.startsWith("/admin")
+                    ? location.state.from
+                    : "/admin/dashboard";
+            navigate(redirectTarget, { replace: true });
 
         } catch (error) {
             console.error(
@@ -153,6 +160,15 @@ function AdminLogin() {
 
 
                                 {/* ================= ERROR ================= */}
+
+                                {sessionMessage && !error && (
+                                    <div
+                                        className="alert alert-warning"
+                                        role="alert"
+                                    >
+                                        {sessionMessage}
+                                    </div>
+                                )}
 
                                 {error && (
                                     <div

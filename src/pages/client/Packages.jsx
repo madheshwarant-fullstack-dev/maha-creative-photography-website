@@ -1,27 +1,80 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { API_URL, resolveImageUrl } from "../../services/api";
+import {
+    fetchPackages as fetchPackagesApi,
+    getOptimizedImageUrl,
+    appendRetryQueryParam,
+} from "../../services/api";
 
-function PackageImage({ image, alt }) {
+function PackageImage({ image, alt, eager = false, highPriority = false }) {
+    const baseImageUrl = getOptimizedImageUrl(image, { width: 960 });
     const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState(false);
+    const [retryCount, setRetryCount] = useState(0);
+    const imgRef = useRef(null);
 
-    const imageUrl = resolveImageUrl(image);
+    const activeUrl = useMemo(
+        () => (baseImageUrl ? appendRetryQueryParam(baseImageUrl, retryCount) : ""),
+        [baseImageUrl, retryCount]
+    );
 
-    if (!imageUrl || error) {
+    useEffect(() => {
+        let active = true;
+        Promise.resolve().then(() => {
+            if (!active) return;
+            if (!activeUrl) {
+                setError(true);
+                setLoaded(true);
+                return;
+            }
+            setError(false);
+            const node = imgRef.current;
+            if (node && node.complete && node.naturalWidth > 0) {
+                setLoaded(true);
+            } else {
+                setLoaded(false);
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [activeUrl]);
+
+    if (!activeUrl || error) {
         return (
             <div
                 style={{
                     width: "100%",
-                    height: "240px",
-                    backgroundColor: "#f5f5f5",
+                    aspectRatio: "5 / 4",
+                    backgroundColor: "#f8f9fa",
                     display: "flex",
+                    flexDirection: "column",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "#999",
+                    textAlign: "center",
+                    padding: "16px",
+                    color: "#6c757d",
+                    borderBottom: "1px solid #eef0f3",
                 }}
             >
-                No Image
+                <i className="bi bi-image mb-2" style={{ fontSize: "2rem" }} aria-hidden="true"></i>
+                <p className="small mb-2">
+                    {!activeUrl ? "No image available" : "Package image failed to load"}
+                </p>
+                {activeUrl && (
+                    <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger rounded-pill px-3"
+                        onClick={() => {
+                            setError(false);
+                            setLoaded(false);
+                            setRetryCount((c) => c + 1);
+                        }}
+                    >
+                        <i className="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+                        Retry
+                    </button>
+                )}
             </div>
         );
     }
@@ -30,10 +83,11 @@ function PackageImage({ image, alt }) {
         <div
             style={{
                 width: "100%",
-                height: "240px",
+                aspectRatio: "5 / 4",
                 overflow: "hidden",
-                backgroundColor: "#f5f5f5",
+                backgroundColor: "#f1f3f5",
                 position: "relative",
+                borderBottom: "1px solid #eef0f3",
             }}
         >
             {!loaded && (
@@ -44,34 +98,36 @@ function PackageImage({ image, alt }) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        backgroundColor: "#f5f5f5",
+                        backgroundColor: "#f1f3f5",
                         zIndex: 1,
                     }}
                 >
-                    <div
-                        className="spinner-border"
-                        role="status"
-                    >
-                        <span className="visually-hidden">
-                            Loading...
-                        </span>
+                    <div className="spinner-border spinner-border-sm text-secondary" role="status">
+                        <span className="visually-hidden">Loading...</span>
                     </div>
                 </div>
             )}
 
             <img
-                src={imageUrl}
+                ref={imgRef}
+                src={activeUrl}
                 alt={alt}
+                loading={eager ? "eager" : "lazy"}
+                fetchPriority={highPriority ? "high" : undefined}
+                decoding="async"
                 onLoad={() => setLoaded(true)}
-                onError={() => setError(true)}
+                onError={() => {
+                    setError(true);
+                    setLoaded(true);
+                }}
                 style={{
                     width: "100%",
-                    height: "240px",
+                    height: "100%",
                     objectFit: "cover",
-                    objectPosition: "center",
+                    objectPosition: "center 20%",
                     display: "block",
                     opacity: loaded ? 1 : 0,
-                    transition: "opacity 0.3s ease",
+                    transition: "opacity 0.25s ease",
                 }}
             />
         </div>
@@ -84,70 +140,65 @@ function Packages() {
     const [packages, setPackages] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [reloadTick, setReloadTick] = useState(0);
 
     useEffect(() => {
-        const fetchPackages = async () => {
+        const controller = new AbortController();
+        let active = true;
+
+        (async () => {
+            await Promise.resolve();
+            if (!active) return;
+
+            setLoading(true);
+            setError("");
+
             try {
-                setLoading(true);
-                setError("");
+                const data = await fetchPackagesApi(controller.signal);
+                if (!active) return;
 
-                const response = await fetch(
-                    `${API_URL}/api/packages`
-                );
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(
-                        data.message ||
-                            "Failed to fetch packages"
-                    );
-                }
-
-                if (data.success) {
-                    setPackages(data.packages || []);
+                if (data?.success && Array.isArray(data.packages)) {
+                    setPackages(data.packages);
                 } else {
-                    setError(
-                        data.message ||
-                            "Unable to load packages"
-                    );
+                    setError(data?.message || "Unable to load packages");
                 }
-            } catch (error) {
-                console.error(
-                    "Fetch packages error:",
-                    error
-                );
-
+            } catch (err) {
+                if (!active || err.name === "CanceledError" || err.name === "AbortError") {
+                    return;
+                }
+                console.error("Fetch packages error:", err);
+                const isTimeout = err.code === "ECONNABORTED";
                 setError(
-                    "Unable to load packages. Please try again."
+                    isTimeout
+                        ? "Connection timed out while loading packages. Please try again."
+                        : "Unable to load packages. Please try again."
                 );
             } finally {
-                setLoading(false);
+                if (active) {
+                    setLoading(false);
+                }
             }
-        };
+        })();
 
-        fetchPackages();
-    }, []);
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [reloadTick]);
 
     const formatPrice = (price) => {
-        return Number(price || 0).toLocaleString(
-            "en-IN"
-        );
+        return Number(price || 0).toLocaleString("en-IN");
     };
 
     return (
         <section className="py-5">
             <div className="container">
-
                 {/* HEADER */}
                 <div className="text-center mb-5">
-                    <h2 className="fw-bold">
-                        Our Packages
-                    </h2>
+                    <h2 className="fw-bold">Our Packages</h2>
 
                     <p className="text-muted">
-                        Choose the perfect photography
-                        package for your special moments.
+                        Choose the perfect photography package for your special moments.
                     </p>
                 </div>
 
@@ -155,44 +206,29 @@ function Packages() {
                 {loading && (
                     <div className="row g-4">
                         {[1, 2, 3].map((item) => (
-                            <div
-                                className="col-md-6 col-lg-4"
-                                key={item}
-                            >
-                                <div className="card h-100 shadow-sm">
-
+                            <div className="col-md-6 col-lg-4" key={item}>
+                                <div className="card h-100 shadow-sm overflow-hidden">
                                     <div
                                         style={{
                                             width: "100%",
-                                            height: "240px",
-                                            background:
-                                                "#f1f1f1",
+                                            aspectRatio: "5 / 4",
+                                            background: "#f1f3f5",
                                             display: "flex",
-                                            alignItems:
-                                                "center",
-                                            justifyContent:
-                                                "center",
+                                            alignItems: "center",
+                                            justifyContent: "center",
                                         }}
                                     >
-                                        <div
-                                            className="spinner-border"
-                                            role="status"
-                                        >
-                                            <span className="visually-hidden">
-                                                Loading...
-                                            </span>
+                                        <div className="spinner-border" role="status">
+                                            <span className="visually-hidden">Loading...</span>
                                         </div>
                                     </div>
 
                                     <div className="card-body">
-                                        <div
-                                            className="placeholder-glow"
-                                        >
+                                        <div className="placeholder-glow">
                                             <span className="placeholder col-7"></span>
                                             <span className="placeholder col-5"></span>
                                         </div>
                                     </div>
-
                                 </div>
                             </div>
                         ))}
@@ -201,123 +237,99 @@ function Packages() {
 
                 {/* ERROR */}
                 {!loading && error && (
-                    <div className="alert alert-danger text-center">
-                        {error}
+                    <div className="text-center py-4">
+                        <div className="alert alert-danger d-inline-block px-4 mb-3">
+                            {error}
+                        </div>
+                        <div>
+                            <button
+                                type="button"
+                                className="btn btn-outline-danger rounded-pill px-4"
+                                onClick={() => setReloadTick((t) => t + 1)}
+                            >
+                                <i className="bi bi-arrow-clockwise me-1"></i> Retry Loading
+                            </button>
+                        </div>
                     </div>
                 )}
 
                 {/* NO PACKAGES */}
-                {!loading &&
-                    !error &&
-                    packages.length === 0 && (
-                        <div className="text-center py-5">
-                            <h5>
-                                No packages available
-                            </h5>
+                {!loading && !error && packages.length === 0 && (
+                    <div className="text-center py-5">
+                        <h5>No packages available</h5>
 
-                            <p className="text-muted">
-                                Photography packages will
-                                appear here.
-                            </p>
-                        </div>
-                    )}
+                        <p className="text-muted">
+                            Photography packages will appear here.
+                        </p>
+                    </div>
+                )}
 
                 {/* PACKAGES */}
-                {!loading &&
-                    !error &&
-                    packages.length > 0 && (
-                        <div className="row g-4">
+                {!loading && !error && packages.length > 0 && (
+                    <div className="row g-4">
+                        {packages.map((pkg, index) => (
+                            <div className="col-md-6 col-lg-4" key={pkg._id || pkg.packageId}>
+                                <div className="card h-100 shadow-sm border-0 overflow-hidden">
+                                    {/* IMAGE */}
+                                    <PackageImage
+                                        image={pkg.imageUrl || pkg.image}
+                                        alt={pkg.name}
+                                        eager={index < 3}
+                                        highPriority={index === 0}
+                                    />
 
-                            {packages.map((pkg) => (
-                                <div
-                                    className="col-md-6 col-lg-4"
-                                    key={pkg._id}
-                                >
-                                    <div className="card h-100 shadow-sm border-0">
+                                    {/* BODY */}
+                                    <div className="card-body p-4">
+                                        <span className="badge bg-secondary mb-2">
+                                            {pkg.category}
+                                        </span>
 
-                                        {/* IMAGE */}
-                                        <PackageImage
-                                            image={pkg.imageUrl || pkg.image}
-                                            alt={pkg.name}
-                                        />
+                                        <h4 className="fw-bold">{pkg.name}</h4>
 
-                                        {/* BODY */}
-                                        <div className="card-body p-4">
+                                        <h3 className="fw-bold">
+                                            ₹{formatPrice(pkg.price)}
+                                        </h3>
 
-                                            <span className="badge bg-secondary mb-2">
-                                                {pkg.category}
-                                            </span>
+                                        {pkg.delivery && (
+                                            <p className="text-muted mb-2">
+                                                <i className="bi bi-clock me-2"></i>
+                                                {pkg.delivery}
+                                            </p>
+                                        )}
 
-                                            <h4 className="fw-bold">
-                                                {pkg.name}
-                                            </h4>
+                                        {pkg.description && (
+                                            <p className="text-muted">{pkg.description}</p>
+                                        )}
 
-                                            <h3 className="fw-bold">
-                                                ₹
-                                                {formatPrice(
-                                                    pkg.price
-                                                )}
-                                            </h3>
+                                        {pkg.highlights && pkg.highlights.length > 0 && (
+                                            <ul className="small ps-3">
+                                                {pkg.highlights.map((item, idx) => (
+                                                    <li key={idx} className="mb-1">
+                                                        {item}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </div>
 
-                                            {pkg.delivery && (
-                                                <p className="text-muted mb-2">
-                                                    <i className="bi bi-clock me-2"></i>
-                                                    {pkg.delivery}
-                                                </p>
-                                            )}
-
-                                            {pkg.description && (
-                                                <p className="text-muted">
-                                                    {pkg.description}
-                                                </p>
-                                            )}
-
-                                            {pkg.highlights &&
-                                                pkg.highlights
-                                                    .length > 0 && (
-                                                    <ul className="small ps-3">
-                                                        {pkg.highlights.map(
-                                                            (
-                                                                item,
-                                                                index
-                                                            ) => (
-                                                                <li
-                                                                    key={
-                                                                        index
-                                                                    }
-                                                                    className="mb-1"
-                                                                >
-                                                                    {item}
-                                                                </li>
-                                                            )
-                                                        )}
-                                                    </ul>
-                                                )}
-
-                                        </div>
-
-                                        {/* BUTTON */}
-                                        <div className="card-footer bg-white border-0 p-4 pt-0">
-
-                                            <button
-                                                className="btn btn-dark w-100"
-                                                onClick={() =>
-                                                    navigate(
-                                                        `/package/${pkg.packageId || pkg._id}`
-                                                    )
-                                                }
-                                            >
-                                                View Package
-                                            </button>
-
-                                        </div>
-
+                                    {/* BUTTON */}
+                                    <div className="card-footer bg-white border-0 p-4 pt-0">
+                                        <button
+                                            className="btn btn-dark w-100"
+                                            onClick={() =>
+                                                navigate(`/package/${pkg.packageId || pkg._id}`, {
+                                                    state: { package: pkg },
+                                                })
+                                            }
+                                        >
+                                            View Package
+                                        </button>
                                     </div>
                                 </div>
-                            ))}
-
-                        </div>
-                    )}
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
         </section>
     );

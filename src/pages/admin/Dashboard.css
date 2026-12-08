@@ -269,7 +269,7 @@ body {
 ========================================================= */
 
 .admin-dashboard .management-card {
-    min-height: 205px;
+    min-height: 235px;
 
     border: none !important;
 
@@ -283,6 +283,18 @@ body {
         0 7px 25px rgba(190, 90, 120, 0.10) !important;
 
     transition: all 0.3s ease;
+}
+
+.admin-dashboard .management-card .card-body {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.admin-dashboard .management-card .management-btn,
+.admin-dashboard .management-card .cancelled-btn {
+    margin-top: auto;
+    align-self: flex-start;
 }
 
 

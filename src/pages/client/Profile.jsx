@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { API_URL } from "../../services/api";
+import { API_URL, isJwtExpired } from "../../services/api";
 
 function Profile() {
     const navigate = useNavigate();
@@ -11,20 +11,22 @@ function Profile() {
 
     // Profile Edit State
     const [isEditing, setIsEditing] = useState(false);
-    const [editForm, setEditForm] = useState({ name: "", phone: "" });
+    const [editForm, setEditForm] = useState({ name: "", phone: "", whatsappOptIn: true });
     const [updateLoading, setUpdateLoading] = useState(false);
     const [updateStatus, setUpdateStatus] = useState({ success: "", error: "" });
 
     // ================= FETCH PROFILE =================
 
-    const fetchProfile = async () => {
+    const fetchProfile = useCallback(async () => {
         try {
             setLoading(true);
             setError("");
 
             const token = localStorage.getItem("token");
 
-            if (!token) {
+            if (!token || isJwtExpired(token)) {
+                localStorage.removeItem("token");
+                localStorage.removeItem("user");
                 navigate("/login");
                 return;
             }
@@ -60,6 +62,7 @@ function Profile() {
                 setEditForm({
                     name: data.user.name || "",
                     phone: data.user.phone || "",
+                    whatsappOptIn: data.user.whatsappOptIn !== false,
                 });
 
                 // Keep localStorage user data updated
@@ -86,13 +89,15 @@ function Profile() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [navigate]);
 
     // ================= LOAD PROFILE =================
 
     useEffect(() => {
-        fetchProfile();
-    }, []);
+        Promise.resolve().then(() => {
+            fetchProfile();
+        });
+    }, [fetchProfile]);
 
     // ================= UPDATE PROFILE HANDLER =================
 
@@ -121,6 +126,7 @@ function Profile() {
                 body: JSON.stringify({
                     name: editForm.name.trim(),
                     phone: editForm.phone.trim(),
+                    whatsappOptIn: editForm.whatsappOptIn !== false,
                 }),
             });
 
@@ -377,6 +383,7 @@ function Profile() {
                                                     setEditForm({
                                                         name: user.name || "",
                                                         phone: user.phone || "",
+                                                        whatsappOptIn: user.whatsappOptIn !== false,
                                                     });
                                                     setIsEditing(true);
                                                 }}
@@ -392,6 +399,15 @@ function Profile() {
                                             >
                                                 <i className="bi bi-camera me-2"></i>
                                                 My Bookings
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="btn btn-outline-dark"
+                                                onClick={() => navigate("/my-bookings#my-reviews")}
+                                            >
+                                                <i className="bi bi-star me-2"></i>
+                                                My Reviews
                                             </button>
 
                                             <button
@@ -429,6 +445,27 @@ function Profile() {
                                                 </div>
                                             </div>
 
+                                            <div className="form-check mb-4">
+                                                <input
+                                                    id="profileWhatsappOptIn"
+                                                    type="checkbox"
+                                                    className="form-check-input"
+                                                    checked={editForm.whatsappOptIn !== false}
+                                                    onChange={(e) =>
+                                                        setEditForm({
+                                                            ...editForm,
+                                                            whatsappOptIn: e.target.checked,
+                                                        })
+                                                    }
+                                                />
+                                                <label
+                                                    htmlFor="profileWhatsappOptIn"
+                                                    className="form-check-label small"
+                                                >
+                                                    Receive automated WhatsApp notifications &amp; session reminders
+                                                </label>
+                                            </div>
+
                                             <div className="mb-3">
                                                 <label className="form-label text-muted small fw-semibold">
                                                     Email Address (Read-only)
@@ -458,6 +495,27 @@ function Profile() {
                                                         required
                                                     />
                                                 </div>
+                                            </div>
+
+                                            <div className="form-check mb-4">
+                                                <input
+                                                    id="profileWhatsappOptIn"
+                                                    type="checkbox"
+                                                    className="form-check-input"
+                                                    checked={editForm.whatsappOptIn !== false}
+                                                    onChange={(e) =>
+                                                        setEditForm({
+                                                            ...editForm,
+                                                            whatsappOptIn: e.target.checked,
+                                                        })
+                                                    }
+                                                />
+                                                <label
+                                                    htmlFor="profileWhatsappOptIn"
+                                                    className="form-check-label small"
+                                                >
+                                                    Receive automated WhatsApp notifications &amp; session reminders
+                                                </label>
                                             </div>
 
                                             <div className="d-grid gap-2">

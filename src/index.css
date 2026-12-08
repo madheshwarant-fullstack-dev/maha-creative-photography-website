@@ -63,7 +63,16 @@ body {
             rgba(0, 0, 0, 0.65),
             rgba(0, 0, 0, 0.65)
         ),
-        url("/images/hero.jpeg");
+        url("/images/hero.webp");
+    background-image:
+        linear-gradient(
+            rgba(0, 0, 0, 0.65),
+            rgba(0, 0, 0, 0.65)
+        ),
+        image-set(
+            url("/images/hero.webp") type("image/webp"),
+            url("/images/hero.jpeg") type("image/jpeg")
+        );
 
     background-size: cover;
     background-position: center;
@@ -99,6 +108,13 @@ body {
     line-height: 1.7;
 }
 
+
+/* Global responsive overflow guard (preserves sticky navbar) */
+html,
+body {
+    overflow-x: clip;
+    max-width: 100%;
+}
 
 /* Section */
 
@@ -814,4 +830,74 @@ body {
   border-radius: 25px;
   padding: 8px 20px;
 }
+
+/* ================= ADMIN BOOKING MODAL DIALOGS ================= */
+dialog.admin-booking-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  width: min(540px, calc(100vw - 2rem));
+  max-width: min(540px, calc(100vw - 2rem));
+  max-height: min(90svh, calc(100svh - 2rem));
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #ffffff;
+  color: #111111;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.3);
+  z-index: 1090;
+}
+
+dialog.admin-booking-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.admin-booking-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* ================= RAZORPAY PAYMENT CHOICE CARDS ================= */
+.payment-choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 2px solid #dee2e6;
+  background-color: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  width: 100%;
+  margin: 0;
+}
+
+.payment-choice-card input[type="radio"] {
+  accent-color: #ff1493;
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+  width: 1.05rem;
+  height: 1.05rem;
+  cursor: pointer;
+}
+
+.payment-choice-card:hover {
+  border-color: #f472b6;
+}
+
+.payment-choice-card:has(> input[type="radio"]:checked) {
+  border-color: #ff1493;
+  background-color: #fff5f9;
+  box-shadow: 0 4px 14px rgba(255, 20, 147, 0.12);
+}
+
+.payment-choice-card:has(> input[type="radio"]:focus-visible) {
+  outline: 2px solid #ff1493;
+  outline-offset: 2px;
+}
+
 

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
+import { Link } from "react-router-dom";
 import { API_URL } from "../../services/api";
 
 function Messages() {
@@ -8,7 +9,7 @@ function Messages() {
 
     // ================= FETCH MESSAGES =================
 
-    const fetchMessages = async () => {
+    const fetchMessages = useCallback(async () => {
         try {
             setLoading(true);
             setError("");
@@ -55,13 +56,15 @@ function Messages() {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     // ================= LOAD MESSAGES =================
 
     useEffect(() => {
-        fetchMessages();
-    }, []);
+        Promise.resolve().then(() => {
+            fetchMessages();
+        });
+    }, [fetchMessages]);
 
     // ================= UPDATE STATUS =================
 
@@ -184,6 +187,12 @@ function Messages() {
             <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
 
                 <div>
+                    <div className="mb-2">
+                        <Link to="/admin/dashboard" className="btn btn-sm btn-outline-dark">
+                            <i className="bi bi-arrow-left me-1" aria-hidden="true"></i>
+                            Back to Dashboard
+                        </Link>
+                    </div>
                     <h1 className="fw-bold mb-2">
                         Messages
                     </h1>

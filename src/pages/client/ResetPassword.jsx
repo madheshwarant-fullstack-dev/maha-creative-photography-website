@@ -49,13 +49,16 @@ function ResetPassword() {
       }
     };
 
-    if (token) {
-      verifyToken();
-    } else {
-      setTokenValid(false);
-      setVerifying(false);
-      setError("No reset token provided.");
-    }
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      if (token) {
+        verifyToken();
+      } else {
+        setTokenValid(false);
+        setVerifying(false);
+        setError("No reset token provided.");
+      }
+    });
 
     return () => {
       isMounted = false;

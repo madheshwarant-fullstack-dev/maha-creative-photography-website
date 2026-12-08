@@ -1,5 +1,11 @@
-import React, { useEffect, useState } from "react";
-import { API_URL, resolveImageUrl, NEUTRAL_PLACEHOLDER_IMAGE } from "../../services/api";
+import React, { useEffect, useState, useCallback } from "react";
+import { Link } from "react-router-dom";
+import {
+    API_URL,
+    resolveImageUrl,
+    NEUTRAL_PLACEHOLDER_IMAGE,
+    invalidatePackagesCache,
+} from "../../services/api";
 
 function PackageManagement() {
     const [packages, setPackages] = useState([]);
@@ -27,15 +33,15 @@ function PackageManagement() {
     // Backend uses packageId slug for identifying packages
     const [editingId, setEditingId] = useState(null);
 
-    const showMessage = (type, text) => {
+    const showMessage = useCallback((type, text) => {
         setStatusMessage({ type, text });
         setTimeout(() => {
             setStatusMessage({ type: "", text: "" });
         }, 5000);
-    };
+    }, []);
 
     // ================= FETCH PACKAGES =================
-    const fetchPackages = async () => {
+    const fetchPackages = useCallback(async () => {
         try {
             setLoading(true);
 
@@ -53,12 +59,14 @@ function PackageManagement() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [showMessage]);
 
     // ================= LOAD PACKAGES =================
     useEffect(() => {
-        fetchPackages();
-    }, []);
+        Promise.resolve().then(() => {
+            fetchPackages();
+        });
+    }, [fetchPackages]);
 
     // ================= HANDLE INPUT =================
     const handleChange = (e) => {
@@ -124,6 +132,17 @@ function PackageManagement() {
             return;
         }
 
+        if (form.packageId.includes("/")) {
+            showMessage("warning", "Package ID cannot contain forward slashes ('/').");
+            return;
+        }
+
+        const numericPrice = Number(form.price);
+        if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+            showMessage("warning", "Package price must be a valid non-negative number.");
+            return;
+        }
+
         setSubmitting(true);
         setStatusMessage({ type: "", text: "" });
 
@@ -177,10 +196,17 @@ function PackageManagement() {
             const data = await response.json();
 
             if (!response.ok) {
+                if (response.status === 401) {
+                    localStorage.removeItem("token");
+                    localStorage.removeItem("user");
+                    showMessage("danger", "Admin session expired. Please login again.");
+                    return;
+                }
                 showMessage("danger", data.message || "Failed to save package.");
                 return;
             }
 
+            invalidatePackagesCache();
             showMessage(
                 "success",
                 editingId
@@ -261,10 +287,17 @@ function PackageManagement() {
             const data = await response.json();
 
             if (!response.ok) {
+                if (response.status === 401) {
+                    localStorage.removeItem("token");
+                    localStorage.removeItem("user");
+                    showMessage("danger", "Admin session expired. Please login again.");
+                    return;
+                }
                 showMessage("danger", data.message || "Failed to delete package.");
                 return;
             }
 
+            invalidatePackagesCache();
             showMessage("success", "Package deleted successfully!");
             await fetchPackages();
         } catch (error) {
@@ -305,9 +338,15 @@ function PackageManagement() {
     return (
         <div className="container py-5">
             {/* ================= HEADER ================= */}
-            <div className="d-flex justify-content-between align-items-center mb-4">
+            <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
                 <div>
-                    <h2 className="fw-bold">Package Management</h2>
+                    <div className="mb-2">
+                        <Link to="/admin/dashboard" className="btn btn-sm btn-outline-dark">
+                            <i className="bi bi-arrow-left me-1" aria-hidden="true"></i>
+                            Back to Dashboard
+                        </Link>
+                    </div>
+                    <h2 className="fw-bold mb-1">Package Management</h2>
                     <p className="text-muted mb-0">
                         Add, edit, replace and manage photography packages (Permanent Cloudinary Storage).
                     </p>
